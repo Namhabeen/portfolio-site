@@ -5,7 +5,7 @@
  *  - GET ?company=슬러그  -> "지원회사별 설정" DB에서 slug로 매칭되는 행을 찾아
  *                      해당 회사용 프로젝트 조합 + 포지셔닝 문장 + 이력서/경력기술서/포트폴리오 파일 + 배지문구 + 페이지타이틀을 반환
  *  - GET (파라미터 없음) -> "포트폴리오 발행본" DB의 22개 전체를 표시순서대로 반환 (마스터 버전)
- *  - 없는 slug가 들어오면 -> 마스터(전체) 버전으로 자동 폴백
+ *  - 없는 slug가 들어오거나, 활성여부 체크가 해제된 회사면 -> 마스터(전체) 버전으로 자동 폴백
  *
  * 배포 전 준비
  *  1. Notion에서 Internal Integration 생성 (https://www.notion.so/my-integrations)
@@ -28,7 +28,7 @@ const CACHE_SECONDS   = 3600; // 1시간 캐시
 
 // 캐시 키 버전. 응답 구조나 파싱 로직이 바뀌어 예전 캐시를 쓰면 안 될 때 올린다.
 // 새 버전을 배포하는 즉시 이전 키는 읽히지 않으므로 오래된 응답이 나가지 않는다.
-const CACHE_VERSION = 'v2';
+const CACHE_VERSION = 'v3';
 
 // Notion에 업로드한 파일 URL은 약 1시간 뒤 만료되는 서명 URL이다.
 // 방문자에게 내려주는 링크가 최소 이 시간(초) 이상 유효하도록 캐시 수명을 맞춘다.
@@ -54,7 +54,6 @@ function doGet(e) {
   let result = {
     slug: null,
     positioning: null,
-    targetJob: null,
     resumeUrl: null,
     careerUrl: null,
     portfolioUrl: null,
@@ -62,12 +61,14 @@ function doGet(e) {
     pageTitle: null,
     projects: sortByOrder_(allProjects),
     heroCopy : null,
-    mainColor: null
+    mainColor: null,
+    profileHidden: false,
   };
 
   if (slug) {
     const config = findConfigBySlug_(slug);
-    if (config && config.projectIds && config.projectIds.length > 0) {
+    // 활성여부 체크가 해제된 회사는 회사별 설정을 쓰지 않고 마스터 버전을 내려준다.
+    if (config && config.active && config.projectIds && config.projectIds.length > 0) {
       const idSet = {};
       config.projectIds.forEach(function (id) { idSet[id] = true; });
 
@@ -80,7 +81,6 @@ function doGet(e) {
       result = {
         slug: slug,
         positioning: config.positioning,
-        targetJob: config.targetJob,
         resumeUrl: config.resumeUrl || null,
         careerUrl: config.careerUrl || null,
         portfolioUrl: config.portfolioUrl || null,
@@ -90,9 +90,10 @@ function doGet(e) {
         heroCopy: config.heroCopy || null,
         featuredIds: config.featuredIds || [],
         mainColor: config.mainColor || null,
+        profileHidden: !!config.profileHidden,
       };
     }
-    // 매칭되는 slug가 없거나 노출프로젝트가 비어 있으면 -> 마스터(전체) 버전 그대로 반환
+    // 매칭되는 slug가 없거나, 비활성 회사이거나, 노출프로젝트가 비어 있으면 -> 마스터(전체) 버전 그대로 반환
   }
 
   return jsonResponse_(result);
@@ -346,13 +347,13 @@ function parseConfigPage_(page) {
   return {
     companyName: getTitle_(p['회사명']),
     slug: getText_(p['slug']),
-    targetJob: getSelect_(p['지원직무']),
     positioning: getText_(p['포지셔닝문장']),
     // 관계형 속성은 Notion이 페이지 응답에 최대 25개까지만 담아준다.
     // 25개를 넘으면 getRelation_이 속성 전용 API로 나머지를 이어서 조회한다.
     projectIds: getRelation_(p['노출프로젝트'], page.id),
     featuredIds: getRelation_(p['대표프로젝트'], page.id),
     active: p['활성여부'] ? !!p['활성여부'].checkbox : false,
+    profileHidden: p['프로필사진숨김'] ? !!p['프로필사진숨김'].checkbox : false,
     resumeUrl: getFileUrl_(p['이력서파일']) || getUrl_(p['이력서URL']),
     careerUrl: getFileUrl_(p['경력기술서파일']) || getUrl_(p['경력기술서URL']),
     portfolioUrl: getFileUrl_(p['포트폴리오파일']),
