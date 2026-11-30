@@ -172,7 +172,10 @@ export default function Hero({ lang, heroCopy, badgeText, profileHidden, loading
           <div className="hero-photo-in order-1 lg:order-2 lg:col-span-2 aspect-square max-w-xs mx-auto relative">
             <div className="relative w-full h-full rounded-full overflow-hidden">
               <img
-                src={`${import.meta.env.BASE_URL}images/profile.png`}
+                src={`${import.meta.env.BASE_URL}images/profile.webp`}
+                width={640}
+                height={680}
+                fetchpriority="high"
                 alt="남하빈 프로필 사진"
                 className="w-full h-full object-cover"
               />

@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { ExternalLink } from 'lucide-react';
 import { useScrollReveal } from '../hooks/useScrollReveal.js';
-import { getProjectImageUrl } from '../data/projectImages.js';
+import { getProjectImage } from '../data/projectImages.js';
 
 /**
  * Clickable summary card for a single project. Opens the project's detail
@@ -25,8 +25,8 @@ export default function ProjectCard({ project, index = 0, onSelect, theme }) {
   const [ref, visible] = useScrollReveal();
   const [imgError, setImgError] = useState(false);
 
-  const localImageUrl = getProjectImageUrl(project.notionId);
-  const hasImage = Boolean(localImageUrl) && !imgError;
+  const localImage = getProjectImage(project.notionId);
+  const hasImage = Boolean(localImage) && !imgError;
   const hasPlaceholder = !hasImage && Boolean(project.placeholderCategory);
   const showVisual = hasImage || hasPlaceholder;
 
@@ -46,7 +46,11 @@ export default function ProjectCard({ project, index = 0, onSelect, theme }) {
       >
         {hasImage && (
           <img
-            src={localImageUrl}
+            src={localImage.src}
+            width={localImage.width}
+            height={localImage.height}
+            loading="lazy"
+            decoding="async"
             alt={`${project.cardName} 대표 이미지`}
             onError={() => setImgError(true)}
             className="w-full h-48 object-cover object-top"

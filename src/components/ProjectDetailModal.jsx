@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { X } from 'lucide-react';
-import { getProjectImageUrl } from '../data/projectImages.js';
+import { getProjectImage } from '../data/projectImages.js';
 
 /**
  * Labeled block within the project detail modal (e.g. "Overview",
@@ -62,8 +62,8 @@ export default function ProjectDetailModal({ project, lang, onClose, theme }) {
   const { bg, muted, border, accent, accentBg, overlayBg, tagBg } = theme;
   const [imgError, setImgError] = useState(false);
 
-  const localImageUrl = getProjectImageUrl(project.notionId);
-  const hasImage = Boolean(localImageUrl) && !imgError;
+  const localImage = getProjectImage(project.notionId);
+  const hasImage = Boolean(localImage) && !imgError;
 
   // Lock background scroll while the modal is mounted; restore whatever
   // the body's overflow was set to before, on close.
@@ -104,7 +104,10 @@ export default function ProjectDetailModal({ project, lang, onClose, theme }) {
 
         {hasImage && (
           <img
-            src={localImageUrl}
+            src={localImage.src}
+            width={localImage.width}
+            height={localImage.height}
+            decoding="async"
             alt={`${project.cardName} 상세 이미지`}
             onError={() => setImgError(true)}
             className={`w-full h-auto rounded-lg border ${border} mb-6`}
