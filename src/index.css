@@ -29,15 +29,6 @@ html {
   }
 }
 
-.hero-name-text {
-  opacity: 0;
-  transition: opacity 0.3s ease-out;
-}
-
-.hero-name-text.is-visible {
-  opacity: 1;
-}
-
 /* Skeleton shimmer sweep (used by <Skeleton />) */
 @keyframes skeleton-shimmer {
   0% {
@@ -67,8 +58,8 @@ html {
 }
 
 /* Hero profile photo's one-shot entrance, played when it mounts after
-   loading finishes (see `showPhoto` in Hero.jsx) — it's never reserved as
-   an empty/skeleton circle beforehand, so this is the only time it moves. */
+   loading finishes (see `showPhoto` in Hero.jsx). Its space is already
+   reserved by a round skeleton, so this fade/scale never shifts layout. */
 @keyframes hero-photo-in {
   from {
     opacity: 0;

@@ -81,19 +81,46 @@ export default function Projects({ lang, projects, featuredIds, loading, error, 
         </div>
 
         {loading && (
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
-            {Array.from({ length: PAGE_SIZE }).map((_, i) => (
-              <div key={i} className={`rounded-xl border ${border} ${cardBg} overflow-hidden`}>
-                <Skeleton dark={dark} className="relative h-48" />
-                <div className="p-6 space-y-3">
-                  <Skeleton dark={dark} className="relative h-3 w-20 rounded" />
-                  <Skeleton dark={dark} className="relative h-5 w-3/4 rounded" />
-                  <Skeleton dark={dark} className="relative h-3 w-full rounded" />
-                  <Skeleton dark={dark} className="relative h-3 w-5/6 rounded" />
+          <>
+            {/* Mirrors ProjectCard's box model line for line (h-48 visual,
+                p-6 body, company/title/summary/tag rows with the same
+                line heights and margins) plus the "show more" button slot,
+                so swapping in the real grid doesn't move what follows. */}
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
+              {Array.from({ length: PAGE_SIZE }).map((_, i) => (
+                <div key={i} className={`rounded-xl border ${border} ${cardBg} overflow-hidden flex flex-col`}>
+                  <Skeleton dark={dark} className="relative h-48" />
+                  <div className="p-6 flex flex-col">
+                    <div className="h-4 mb-3 flex items-center">
+                      <Skeleton dark={dark} className="relative h-3 w-20 rounded" />
+                    </div>
+                    <div className="h-7 mb-2 flex items-center">
+                      <Skeleton dark={dark} className="relative h-5 w-3/4 rounded" />
+                    </div>
+                    <div className="mb-4">
+                      <div className="h-5 flex items-center">
+                        <Skeleton dark={dark} className="relative h-3 w-full rounded" />
+                      </div>
+                      <div className="h-5 flex items-center">
+                        <Skeleton dark={dark} className="relative h-3 w-5/6 rounded" />
+                      </div>
+                      {/* Summaries usually wrap to a third line on narrow screens. */}
+                      <div className="h-5 flex items-center md:hidden">
+                        <Skeleton dark={dark} className="relative h-3 w-2/3 rounded" />
+                      </div>
+                    </div>
+                    <div className="flex gap-2">
+                      <Skeleton dark={dark} className="relative h-6 w-12 rounded-full" />
+                      <Skeleton dark={dark} className="relative h-6 w-16 rounded-full" />
+                    </div>
+                  </div>
                 </div>
-              </div>
-            ))}
-          </div>
+              ))}
+            </div>
+            <div className="flex justify-center mt-10">
+              <Skeleton dark={dark} className="relative h-[50px] w-40 rounded-md" />
+            </div>
+          </>
         )}
 
         {error && (
