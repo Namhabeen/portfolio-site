@@ -286,8 +286,10 @@ function parseConfigPage_(page) {
     slug: getText_(p['slug']),
     targetJob: getSelect_(p['지원직무']),
     positioning: getText_(p['포지셔닝문장']),
-    projectIds: getRelation_(p['노출프로젝트']),
-    featuredIds: getRelation_(p['대표프로젝트']),
+    // 관계형 속성은 Notion이 페이지 응답에 최대 25개까지만 담아준다.
+    // 25개를 넘으면 getRelation_이 속성 전용 API로 나머지를 이어서 조회한다.
+    projectIds: getRelation_(p['노출프로젝트'], page.id),
+    featuredIds: getRelation_(p['대표프로젝트'], page.id),
     active: p['활성여부'] ? !!p['활성여부'].checkbox : false,
     resumeUrl: getFileUrl_(p['이력서파일']) || getUrl_(p['이력서URL']),
     careerUrl: getFileUrl_(p['경력기술서파일']) || getUrl_(p['경력기술서URL']),
@@ -320,9 +322,68 @@ function getNumber_(prop) {
   if (!prop) return null;
   return prop.number;
 }
-function getRelation_(prop) {
+/**
+ * 관계형 속성의 연결된 페이지 ID 목록을 순서대로 반환한다.
+ *
+ * Notion의 DB 조회/페이지 조회 응답은 관계형 속성에 최대 25개까지만 담고,
+ * 잘린 경우 `has_more: true`를 붙인다. 이때는 속성 항목 조회 API
+ * (GET /v1/pages/{page_id}/properties/{property_id})로 커서를 넘겨 가며
+ * 전체를 다시 받는다. `has_more`가 빠진 응답에 대비해 정확히 25개일 때도
+ * 전체 조회로 확인한다.
+ *
+ * @param {object} prop - 페이지 응답의 관계형 속성 값.
+ * @param {string} pageId - 해당 속성이 속한 페이지 ID (전체 조회에 필요).
+ * @returns {string[]} 연결된 페이지 ID 목록.
+ */
+function getRelation_(prop, pageId) {
   if (!prop || !prop.relation) return [];
-  return prop.relation.map(function (r) { return r.id; });
+  const ids = prop.relation.map(function (r) { return r.id; });
+  const maybeTruncated = prop.has_more === true || ids.length >= 25;
+  if (!maybeTruncated || !pageId || !prop.id) return ids;
+  return fetchAllRelationIds_(pageId, prop.id);
+}
+
+/**
+ * 속성 항목 조회 API로 관계형 속성의 전체 ID 목록을 페이지네이션하며 가져온다.
+ * Notion 응답의 property id는 이미 URL 인코딩된 형태라 그대로 경로에 넣는다.
+ *
+ * @param {string} pageId - 페이지 ID.
+ * @param {string} propertyId - 관계형 속성의 id (예: "%3DnL%5B").
+ * @returns {string[]} 연결된 페이지 ID 목록.
+ */
+function fetchAllRelationIds_(pageId, propertyId) {
+  const token = PropertiesService.getScriptProperties().getProperty('NOTION_TOKEN');
+  if (!token) throw new Error('NOTION_TOKEN이 스크립트 속성에 설정되어 있지 않습니다.');
+
+  const ids = [];
+  let cursor = null;
+
+  do {
+    let url = 'https://api.notion.com/v1/pages/' + pageId + '/properties/' + propertyId + '?page_size=100';
+    if (cursor) url += '&start_cursor=' + encodeURIComponent(cursor);
+
+    const res = UrlFetchApp.fetch(url, {
+      method: 'get',
+      headers: {
+        Authorization: 'Bearer ' + token,
+        'Notion-Version': NOTION_VERSION,
+      },
+      muteHttpExceptions: true,
+    });
+
+    const code = res.getResponseCode();
+    if (code !== 200) {
+      throw new Error('Notion API 오류 (' + code + '): ' + res.getContentText());
+    }
+
+    const json = JSON.parse(res.getContentText());
+    (json.results || []).forEach(function (item) {
+      if (item.relation && item.relation.id) ids.push(item.relation.id);
+    });
+    cursor = json.has_more ? json.next_cursor : null;
+  } while (cursor);
+
+  return ids;
 }
 function getUrl_(prop) {
   if (!prop || !prop.url) return null;
