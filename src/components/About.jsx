@@ -83,6 +83,12 @@ export default function About({ lang, positioning, resumeUrl, portfolioUrl, them
         <div className={`rounded-xl p-6 border ${border} ${cardBg} flex flex-col`}>
           <h4 className="font-semibold mb-3 text-sm">{lang === 'ko' ? '연락처' : 'Contact'}</h4>
           <div className="flex-1 flex flex-col justify-end">
+            <a
+              href="mailto:habing1104@gmail.com"
+              className="mb-3 text-lg sm:text-xl font-bold hover:underline self-start"
+            >
+              {lang === 'ko' ? '메일 보내기' : 'Send Email'}
+            </a>
             <ul className={`space-y-2 text-sm ${muted}`}>
               <li className="flex items-center gap-2">
                 <Mail size={14} />

@@ -9,6 +9,6 @@
 export const NAV = [
   { id: 'home', ko: '홈', en: 'Home' },
   { id: 'about', ko: '소개', en: 'About' },
-  { id: 'skills', ko: '역량', en: 'Skills' },
+  { id: 'skills', ko: '기술 스택', en: 'Skills' },
   { id: 'projects', ko: '프로젝트', en: 'Projects' },
 ];
