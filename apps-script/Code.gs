@@ -26,6 +26,14 @@ const CONFIG_DB_ID    = '70a606c0-5c02-4e9f-9cf2-c5064850cdbd'; // 지원회사�
 const NOTION_VERSION  = '2022-06-28';
 const CACHE_SECONDS   = 3600; // 1시간 캐시
 
+// 캐시 키 버전. 응답 구조나 파싱 로직이 바뀌어 예전 캐시를 쓰면 안 될 때 올린다.
+// 새 버전을 배포하는 즉시 이전 키는 읽히지 않으므로 오래된 응답이 나가지 않는다.
+const CACHE_VERSION = 'v2';
+
+// Notion에 업로드한 파일 URL은 약 1시간 뒤 만료되는 서명 URL이다.
+// 방문자에게 내려주는 링크가 최소 이 시간(초) 이상 유효하도록 캐시 수명을 맞춘다.
+const FILE_URL_MIN_REMAINING_SECONDS = 1800; // 30분
+
 // 교육·글로벌 경험 카드는 "주요구현내용" 대신 "주요 수행 내용"으로 라벨만 다르게 표시
 const EDUCATION_LABEL_COMPANIES = ['교육·글로벌', '서울시청년취업사관학교 x 러닝스푼즈', '미림마이스터고등학교'];
 
@@ -36,8 +44,8 @@ function doGet(e) {
   // 프로젝트 목록/슬러그 설정 캐시가 둘 다 비어있는 첫 요청(콜드 스타트)일 때,
   // Notion 조회 두 번을 순차 실행하지 않고 병렬로 보내서 지연을 줄인다.
   const cache = CacheService.getScriptCache();
-  const projectsCold = !cache.get('portfolio_projects');
-  const configCold = slug && !cache.get('config_' + slug);
+  const projectsCold = !cache.get(projectsCacheKey_());
+  const configCold = slug && !getCachedConfig_(slug).hit;
   if (projectsCold || configCold) {
     warmCaches_(projectsCold, configCold ? slug : null);
   }
@@ -153,13 +161,12 @@ function warmCaches_(needProjects, slugToWarm) {
 
     if (req.key === 'projects') {
       const projects = json.results.map(parseProjectPage_);
-      cache.put('portfolio_projects', JSON.stringify(projects), CACHE_SECONDS);
+      cache.put(projectsCacheKey_(), JSON.stringify(projects), CACHE_SECONDS);
     } else if (req.key === 'config') {
       if (json.results.length === 0) {
-        cache.put('config_' + slugToWarm, JSON.stringify(null), 60);
+        putConfigCache_(slugToWarm, null);
       } else {
-        const config = parseConfigPage_(json.results[0]);
-        cache.put('config_' + slugToWarm, JSON.stringify(config), CACHE_SECONDS);
+        putConfigCache_(slugToWarm, parseConfigPage_(json.results[0]));
         rememberSlug_(slugToWarm);
       }
     }
@@ -168,21 +175,19 @@ function warmCaches_(needProjects, slugToWarm) {
 
 function getAllProjectsCached_() {
   const cache = CacheService.getScriptCache();
-  const cached = cache.get('portfolio_projects');
+  const cached = cache.get(projectsCacheKey_());
   if (cached) return JSON.parse(cached);
 
   const pages = queryNotionDatabase_(PORTFOLIO_DB_ID, null);
   const projects = pages.map(parseProjectPage_);
 
-  cache.put('portfolio_projects', JSON.stringify(projects), CACHE_SECONDS);
+  cache.put(projectsCacheKey_(), JSON.stringify(projects), CACHE_SECONDS);
   return projects;
 }
 
 function findConfigBySlug_(slug) {
-  const cache = CacheService.getScriptCache();
-  const cacheKey = 'config_' + slug;
-  const cached = cache.get(cacheKey);
-  if (cached) return JSON.parse(cached);
+  const cached = getCachedConfig_(slug);
+  if (cached.hit) return cached.value;
 
   const filter = {
     property: 'slug',
@@ -190,14 +195,71 @@ function findConfigBySlug_(slug) {
   };
   const pages = queryNotionDatabase_(CONFIG_DB_ID, filter);
   if (pages.length === 0) {
-    cache.put(cacheKey, JSON.stringify(null), 60); // 없는 slug는 짧게만 캐시
+    putConfigCache_(slug, null); // 없는 slug는 짧게만 캐시
     return null;
   }
 
   const config = parseConfigPage_(pages[0]);
-  cache.put(cacheKey, JSON.stringify(config), CACHE_SECONDS);
+  putConfigCache_(slug, config);
   rememberSlug_(slug);
   return config;
+}
+
+// ── 캐시 키와 설정 캐시 ─────────────────────────────────
+function projectsCacheKey_() {
+  return CACHE_VERSION + '_portfolio_projects';
+}
+function configCacheKey_(slug) {
+  return CACHE_VERSION + '_config_' + slug;
+}
+function knownSlugsCacheKey_() {
+  return CACHE_VERSION + '_known_slugs';
+}
+
+/**
+ * 회사 설정을 캐시에 저장한다. 설정에 Notion 업로드 파일(서명 URL)이 있으면
+ * 가장 먼저 만료되는 파일 기준으로 "만료 시각 - FILE_URL_MIN_REMAINING_SECONDS"
+ * 까지만 캐시해서, 캐시에서 내려간 링크가 항상 30분 이상 유효하게 한다.
+ * 남은 시간이 너무 짧으면 아예 캐시하지 않는다.
+ *
+ * @param {string} slug - 회사 slug.
+ * @param {object|null} config - parseConfigPage_ 결과. 없는 slug면 null.
+ */
+function putConfigCache_(slug, config) {
+  const cache = CacheService.getScriptCache();
+  if (!config) {
+    cache.put(configCacheKey_(slug), JSON.stringify(null), 60);
+    return;
+  }
+
+  let ttl = CACHE_SECONDS;
+  if (config.filesExpireAt) {
+    const secondsLeft = Math.floor((config.filesExpireAt - Date.now()) / 1000);
+    ttl = Math.min(ttl, secondsLeft - FILE_URL_MIN_REMAINING_SECONDS);
+  }
+  if (ttl < 60) return; // 곧 만료될 URL은 캐시하지 않고 다음 요청에서 새로 받는다
+
+  cache.put(configCacheKey_(slug), JSON.stringify(config), ttl);
+}
+
+/**
+ * 캐시된 회사 설정을 읽는다. 캐시 수명과 별개로, 파일 URL의 남은 유효 시간이
+ * FILE_URL_MIN_REMAINING_SECONDS보다 짧아졌으면 캐시가 없는 것으로 취급한다
+ * (캐시 TTL 계산이 어긋나더라도 만료 직전 링크를 내려주지 않기 위한 이중 확인).
+ *
+ * @param {string} slug - 회사 slug.
+ * @returns {{hit: boolean, value: object|null}} 캐시 적중 여부와 값.
+ */
+function getCachedConfig_(slug) {
+  const raw = CacheService.getScriptCache().get(configCacheKey_(slug));
+  if (raw === null) return { hit: false, value: null };
+
+  const value = JSON.parse(raw);
+  if (value && value.filesExpireAt &&
+      Date.now() > value.filesExpireAt - FILE_URL_MIN_REMAINING_SECONDS * 1000) {
+    return { hit: false, value: null };
+  }
+  return { hit: true, value: value };
 }
 
 /**
@@ -210,11 +272,11 @@ function findConfigBySlug_(slug) {
  */
 function rememberSlug_(slug) {
   const cache = CacheService.getScriptCache();
-  const cached = cache.get('known_slugs');
+  const cached = cache.get(knownSlugsCacheKey_());
   const slugs = cached ? JSON.parse(cached) : [];
   if (slugs.indexOf(slug) === -1) {
     slugs.push(slug);
-    cache.put('known_slugs', JSON.stringify(slugs), CACHE_SECONDS);
+    cache.put(knownSlugsCacheKey_(), JSON.stringify(slugs), CACHE_SECONDS);
   }
 }
 
@@ -298,6 +360,8 @@ function parseConfigPage_(page) {
     pageTitle: getText_(p['페이지타이틀']),
     heroCopy: getText_(p['히어로문구']),
     mainColor: getText_(p['메인컬러']) || null,
+    // 캐시 수명 계산용 (응답에는 포함하지 않음)
+    filesExpireAt: getEarliestFileExpiry_([p['이력서파일'], p['경력기술서파일'], p['포트폴리오파일']]),
   };
 }
 
@@ -396,6 +460,24 @@ function getFileUrl_(prop) {
   if (file.type === 'external') return file.external.url;
   return null;
 }
+/**
+ * 파일 속성들 중 Notion 업로드 파일(서명 URL)의 가장 이른 만료 시각을 구한다.
+ * 외부 링크(external)는 만료가 없으므로 제외한다.
+ *
+ * @param {object[]} props - 파일 속성 값 목록.
+ * @returns {number|null} 가장 이른 만료 시각(epoch ms). 업로드 파일이 없으면 null.
+ */
+function getEarliestFileExpiry_(props) {
+  let earliest = null;
+  props.forEach(function (prop) {
+    if (!prop || !prop.files || prop.files.length === 0) return;
+    const file = prop.files[0];
+    if (file.type !== 'file' || !file.file || !file.file.expiry_time) return;
+    const t = Date.parse(file.file.expiry_time);
+    if (!isNaN(t) && (earliest === null || t < earliest)) earliest = t;
+  });
+  return earliest;
+}
 function splitLines_(text) {
   if (!text) return [];
   return text.split('\n').map(function (s) { return s.trim(); }).filter(Boolean);
@@ -427,45 +509,58 @@ function testSlug() {
 }
 
 /**
- * Notion 수정 후 캐시 만료(CACHE_SECONDS)를 기다리지 않고 즉시 반영하고 싶을 때 직접 실행.
- * portfolio_projects(마스터 프로젝트 목록)뿐 아니라, 'known_slugs'에 기록된 모든
- * slug의 config_<slug> 캐시까지 한 번에 지운다.
+ * 설정 DB에 등록된 모든 slug를 Notion에서 직접 읽어온다.
+ * (known_slugs 캐시는 만료되면 비어버리므로, 캐시 삭제/예열은 이 목록을 기준으로 한다.)
+ *
+ * @returns {{slug: string, page: object}[]} slug와 원본 페이지 목록.
+ */
+function listAllConfigPages_() {
+  return queryNotionDatabase_(CONFIG_DB_ID, null)
+    .map(function (page) { return { slug: getText_(page.properties['slug']).trim(), page: page }; })
+    .filter(function (row) { return row.slug; });
+}
+
+/**
+ * Notion 수정이나 새 코드 배포 직후, 캐시 만료를 기다리지 않고 즉시 반영하고 싶을 때
+ * Apps Script 에디터에서 직접 실행한다.
+ * 설정 DB의 모든 slug에 대해 현재 버전(CACHE_VERSION) 키와 예전 버전(접두사 없는) 키를
+ * 모두 지우고, 프로젝트 목록과 slug 목록 캐시도 함께 지운다.
  */
 function clearCache() {
   const cache = CacheService.getScriptCache();
-  const keys = ['portfolio_projects', 'known_slugs'];
+  const keys = [
+    projectsCacheKey_(), knownSlugsCacheKey_(),
+    'portfolio_projects', 'known_slugs', // 예전 버전 키
+  ];
 
-  const cachedSlugs = cache.get('known_slugs');
-  if (cachedSlugs) {
-    JSON.parse(cachedSlugs).forEach(function (slug) {
-      keys.push('config_' + slug);
-    });
-  }
+  listAllConfigPages_().forEach(function (row) {
+    keys.push(configCacheKey_(row.slug), 'config_' + row.slug);
+    // 방문자가 대소문자를 다르게 입력한 경우의 키도 함께 정리
+    keys.push(configCacheKey_(row.slug.toUpperCase()), configCacheKey_(row.slug.toLowerCase()));
+  });
 
   cache.removeAll(keys);
-  Logger.log('캐시 삭제 완료: ' + keys.join(', '));
+  Logger.log('캐시 삭제 완료: ' + keys.length + '개 키');
 }
 
 /**
  * 시간 기반 트리거 전용. 사용자 요청과 무관하게 주기적으로 실행되어
- * portfolio_projects 캐시와, known_slugs에 기록된 모든 slug의 config_<slug>
- * 캐시를 항상 채워둔다. 이렇게 캐시를 미리 데워두면 실제 방문자 요청이
- * Notion API 왕복 없이 캐시에서 바로 응답받을 수 있다.
+ * 프로젝트 목록 캐시와, 설정 DB에 있는 모든 slug의 설정 캐시를 채워둔다.
+ * 설정 캐시는 파일 URL 만료에 맞춰 30분 안팎으로 끝나므로, 만료된 slug만 골라
+ * 새로 저장한다. 이렇게 미리 데워두면 방문자 요청이 Notion API 왕복 없이 응답받는다.
  */
 function scheduledWarmCache() {
   getAllProjectsCached_();
 
-  const cache = CacheService.getScriptCache();
-  const cachedSlugs = cache.get('known_slugs');
-  if (!cachedSlugs) return;
-
-  JSON.parse(cachedSlugs).forEach(function (slug) {
-    findConfigBySlug_(slug);
+  listAllConfigPages_().forEach(function (row) {
+    if (getCachedConfig_(row.slug).hit) return;
+    putConfigCache_(row.slug, parseConfigPage_(row.page));
+    rememberSlug_(row.slug);
   });
 }
 
 /**
  * 시간 기반 트리거 설정 방법:
- * Apps Script 에디터 좌측 시계 아이콘(트리거) → 트리거 추가 → 실행할 함수: scheduledWarmCache_
- * → 시간 기반 → 분 단위 타이머 → 5분마다(또는 10분마다) 실행되도록 설정
+ * Apps Script 에디터 좌측 시계 아이콘(트리거) → 트리거 추가 → 실행할 함수: scheduledWarmCache
+ * → 시간 기반 → 분 단위 타이머 → 10분마다 실행되도록 설정
  */
