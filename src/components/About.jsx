@@ -9,20 +9,26 @@ import { useScrollReveal } from '../hooks/useScrollReveal.js';
  * @param {'ko' | 'en'} props.lang - Current language.
  * @param {string | null} [props.positioning] - Company-specific positioning sentence from the backend, if any; falls back to a generic intro.
  * @param {string | null} props.resumeUrl - Company-specific resume URL from the backend, if any.
+ * @param {string | null} [props.careerUrl] - Company-specific career description URL from the backend, if any. When absent, no career description button is rendered.
  * @param {string | null} [props.portfolioUrl] - Company-specific portfolio PDF URL from the backend, if any. When absent, no portfolio download button is rendered.
  * @param {import('../theme.js').Theme} props.theme - Derived Tailwind class tokens.
  * @returns {JSX.Element}
  */
-export default function About({ lang, positioning, resumeUrl, portfolioUrl, theme }) {
-  const { dark, muted, border, cardBg, sectionAlt, accentBg, accentBgHover, accentTextOn } = theme;
+export default function About({ lang, positioning, resumeUrl, careerUrl, portfolioUrl, theme }) {
+  const { dark, muted, border, cardBg, sectionAlt, accent, accentBg, accentBgHover, accentTextOn, accentBorder, accentTintHover } = theme;
   const [ref, visible] = useScrollReveal();
 
   // "주 버튼"(메인컬러 필박스) 스타일. 이력서 버튼은 항상 이 스타일이고,
   // 포트폴리오 버튼은 이력서 버튼이 없을 때(단독 노출)만 이 스타일을 가져다 쓴다.
-  const primaryButtonClass = `inline-flex items-center gap-2 px-8 py-4 ${accentBg} ${accentTextOn} rounded-full font-medium ${accentBgHover} transition-all hover:-translate-y-0.5`;
+  // 테두리 1px만큼 높이가 달라지지 않도록 주 버튼에도 투명 테두리를 둔다.
+  const primaryButtonClass = `inline-flex items-center gap-2 px-8 py-4 border border-transparent ${accentBg} ${accentTextOn} rounded-full font-medium ${accentBgHover} transition-all hover:-translate-y-0.5`;
   const secondaryButtonClass = `inline-flex items-center gap-2 px-8 py-4 rounded-full font-medium border transition-all hover:-translate-y-0.5 ${
     dark ? `${border} hover:bg-white/5` : 'bg-white text-gray-700 border-gray-300 hover:opacity-90'
   }`;
+  // 경력기술서 버튼: 흰 배경 + 메인컬러 1px 테두리 + 메인컬러 텍스트, hover 시 연한 메인컬러 배경.
+  const outlineButtonClass = `inline-flex items-center gap-2 px-8 py-4 rounded-full font-medium border ${accentBorder} ${accent} ${
+    dark ? 'bg-transparent' : 'bg-white'
+  } ${accentTintHover} transition-all hover:-translate-y-0.5`;
 
   return (
     <section
@@ -123,6 +129,17 @@ export default function About({ lang, positioning, resumeUrl, portfolioUrl, them
           >
             <Download size={18} />
             {lang === 'ko' ? '이력서 다운로드' : 'Download Resume'}
+          </a>
+        )}
+        {careerUrl && (
+          <a
+            href={careerUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className={outlineButtonClass}
+          >
+            <Download size={18} />
+            {lang === 'ko' ? '경력기술서 다운로드' : 'Download Career Description'}
           </a>
         )}
         {portfolioUrl && (

@@ -71,6 +71,7 @@ if (typeof window !== 'undefined') {
  *   projects: Array<object>,
  *   positioning: string | null,
  *   resumeUrl: string | null,
+ *   careerUrl: string | null,
  *   badgeText: string | null,
  *   pageTitle: string | null,
  *   portfolioUrl: string | null,
@@ -86,6 +87,7 @@ export function usePortfolioData() {
   const [projects, setProjects] = useState([]);
   const [positioning, setPositioning] = useState(null);
   const [resumeUrl, setResumeUrl] = useState(null);
+  const [careerUrl, setCareerUrl] = useState(null);
   const [badgeText, setBadgeText] = useState(null);
   const [pageTitle, setPageTitle] = useState(null);
   const [portfolioUrl, setPortfolioUrl] = useState(null);
@@ -105,6 +107,7 @@ export function usePortfolioData() {
         setProjects(data.projects || []);
         setPositioning(data.positioning || null);
         setResumeUrl(data.resumeUrl || null);
+        setCareerUrl(data.careerUrl || null);
         setBadgeText(data.badgeText || null);
         setPageTitle(data.pageTitle || null);
         setPortfolioUrl(data.portfolioUrl || null);
@@ -125,5 +128,5 @@ export function usePortfolioData() {
     };
   }, []);
 
-  return { projects, positioning, resumeUrl, badgeText, pageTitle, portfolioUrl, heroCopy, featuredIds, mainColor, profileHidden, loading, error };
+  return { projects, positioning, resumeUrl, careerUrl, badgeText, pageTitle, portfolioUrl, heroCopy, featuredIds, mainColor, profileHidden, loading, error };
 }

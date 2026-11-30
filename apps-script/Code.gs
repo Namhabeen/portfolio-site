@@ -3,7 +3,7 @@
  *
  * 동작 방식
  *  - GET ?company=슬러그  -> "지원회사별 설정" DB에서 slug로 매칭되는 행을 찾아
- *                      해당 회사용 프로젝트 조합 + 포지셔닝 문장 + 이력서/포트폴리오 파일 + 배지문구 + 페이지타이틀을 반환
+ *                      해당 회사용 프로젝트 조합 + 포지셔닝 문장 + 이력서/경력기술서/포트폴리오 파일 + 배지문구 + 페이지타이틀을 반환
  *  - GET (파라미터 없음) -> "포트폴리오 발행본" DB의 22개 전체를 표시순서대로 반환 (마스터 버전)
  *  - 없는 slug가 들어오면 -> 마스터(전체) 버전으로 자동 폴백
  *
@@ -48,6 +48,7 @@ function doGet(e) {
     positioning: null,
     targetJob: null,
     resumeUrl: null,
+    careerUrl: null,
     portfolioUrl: null,
     badgeText: null,
     pageTitle: null,
@@ -73,6 +74,7 @@ function doGet(e) {
         positioning: config.positioning,
         targetJob: config.targetJob,
         resumeUrl: config.resumeUrl || null,
+        careerUrl: config.careerUrl || null,
         portfolioUrl: config.portfolioUrl || null,
         badgeText: config.badgeText || null,
         pageTitle: config.pageTitle || null,
@@ -288,6 +290,7 @@ function parseConfigPage_(page) {
     featuredIds: getRelation_(p['대표프로젝트']),
     active: p['활성여부'] ? !!p['활성여부'].checkbox : false,
     resumeUrl: getFileUrl_(p['이력서파일']) || getUrl_(p['이력서URL']),
+    careerUrl: getFileUrl_(p['경력기술서파일']) || getUrl_(p['경력기술서URL']),
     portfolioUrl: getFileUrl_(p['포트폴리오파일']),
     badgeText: getText_(p['배지문구']),
     pageTitle: getText_(p['페이지타이틀']),

@@ -27,7 +27,7 @@ export default function Portfolio() {
   const [menuOpen, setMenuOpen] = useState(false);
   const [activeProject, setActiveProject] = useState(null);
 
-  const { projects, positioning, resumeUrl, badgeText, pageTitle, portfolioUrl, heroCopy, featuredIds, mainColor, profileHidden, loading, error } = usePortfolioData();
+  const { projects, positioning, resumeUrl, careerUrl, badgeText, pageTitle, portfolioUrl, heroCopy, featuredIds, mainColor, profileHidden, loading, error } = usePortfolioData();
   const theme = getTheme(dark, mainColor);
 
   const mainProjects = useMemo(() => projects.filter((p) => p.section !== '기타경험'), [projects]);
@@ -84,7 +84,7 @@ export default function Portfolio() {
       />
 
       <Hero lang={lang} heroCopy={heroCopy} badgeText={badgeText} profileHidden={profileHidden} loading={loading} theme={theme} />
-      <About lang={lang} positioning={positioning} resumeUrl={resumeUrl} portfolioUrl={portfolioUrl} theme={theme} />
+      <About lang={lang} positioning={positioning} resumeUrl={resumeUrl} careerUrl={careerUrl} portfolioUrl={portfolioUrl} theme={theme} />
       <Skills lang={lang} theme={theme} />
       <Projects
         lang={lang}

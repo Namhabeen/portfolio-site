@@ -18,6 +18,8 @@ import { getBrandColors } from './utils/color.js';
  * @property {string} accentBg - Accent background color class.
  * @property {string} accentBgHover - Hover-state class for `accentBg` elements.
  * @property {string} accentTextOn - Text color class for text placed on top of `accentBg`.
+ * @property {string} accentBorder - Accent border color class (for outlined accent buttons).
+ * @property {string} accentTintHover - Hover-state class that fills an element with a light accent tint.
  * @property {string} tagBg - Background color class for accent-tinted badges/tags.
  * @property {string} loadingBar - Background color class for the top loading bar.
  * @property {string} overlayBg - Modal overlay background color class.
@@ -56,6 +58,20 @@ export function getTheme(dark, mainColor) {
     accentBg: brand ? 'bg-[var(--brand)]' : 'bg-blue-600',
     accentBgHover: brand ? 'hover:bg-[var(--brand-hover)]' : 'hover:opacity-90',
     accentTextOn: brand ? 'text-[var(--brand-text-on)]' : 'text-white',
+    accentBorder: brand
+      ? dark
+        ? 'border-[var(--brand-dark)]'
+        : 'border-[var(--brand)]'
+      : dark
+      ? 'border-blue-500'
+      : 'border-blue-600',
+    accentTintHover: brand
+      ? dark
+        ? 'hover:bg-[var(--brand-tint-dark)]'
+        : 'hover:bg-[var(--brand-light)]'
+      : dark
+      ? 'hover:bg-blue-500/10'
+      : 'hover:bg-blue-50',
     tagBg: brand
       ? dark
         ? 'bg-[var(--brand-tint-dark)]'
