@@ -70,7 +70,7 @@ export default function Hero({ lang, heroCopy, badgeText, profileHidden, loading
                   <span
                     className={`hero-name-text leading-none ${
                       profileHidden ? 'text-[54px] md:text-[84px]' : 'text-5xl md:text-7xl'
-                    } ${accent} ${loading ? '' : 'is-visible'}`}
+                    } ${loading ? '' : 'is-visible'}`}
                   >
                     남하빈
                   </span>
@@ -82,7 +82,7 @@ export default function Hero({ lang, heroCopy, badgeText, profileHidden, loading
                   <span
                     className={`hero-name-text leading-none ${
                       profileHidden ? 'text-[54px] md:text-[84px]' : 'text-5xl md:text-7xl'
-                    } ${accent} ${loading ? '' : 'is-visible'}`}
+                    } ${loading ? '' : 'is-visible'}`}
                   >
                     Habeen Nam
                   </span>
