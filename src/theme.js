@@ -21,7 +21,7 @@ import { getBrandColors } from './utils/color.js';
  * @property {string} accentBorder - Accent border color class (for outlined accent buttons).
  * @property {string} accentTintHover - Hover-state class that fills an element with a light accent tint.
  * @property {string} tagBg - Background color class for accent-tinted badges/tags.
- * @property {string} loadingBar - Background color class for the top loading bar.
+ * @property {string} loadingBar - Background color class for the top loading bar. Always neutral gray: the bar is only visible before data (and so the company's `mainColor`) arrives, so an accent color here would always flash the default blue first.
  * @property {string} overlayBg - Modal overlay background color class.
  */
 
@@ -79,7 +79,7 @@ export function getTheme(dark, mainColor) {
       : dark
       ? 'bg-blue-500/10'
       : 'bg-blue-50',
-    loadingBar: brand ? 'bg-[var(--brand)]' : 'bg-blue-500',
+    loadingBar: dark ? 'bg-gray-500' : 'bg-gray-400',
     overlayBg: dark ? 'bg-black/80' : 'bg-black/40',
   };
 }
